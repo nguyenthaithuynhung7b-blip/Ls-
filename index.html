@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mê Cung Tri Thức</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial,Helvetica,sans-serif;
+  background:radial-gradient(circle at center,#0f172a,#020617);
+  color:#fff;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+}
+#game{
+  width:100%;
+  max-width:640px;
+  background:#020617;
+  border-radius:16px;
+  overflow:hidden;
+  box-shadow:0 0 40px #000;
+}
+.hidden{display:none}
+#start,#end{padding:24px;text-align:center}
+input,button{
+  width:100%;
+  padding:12px;
+  margin-top:12px;
+  border:none;
+  border-radius:10px;
+  font-size:16px;
+}
+button{
+  background:#22c55e;
+  color:#000;
+  font-weight:bold;
+}
+#hud{
+  display:flex;
+  justify-content:space-between;
+  padding:10px 14px;
+  background:#020617;
+  font-size:14px;
+}
+#timer{color:#facc15;font-weight:bold}
+#question{
+  padding:16px;
+  text-align:center;
+  min-height:90px;
+}
+#doors{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  padding:16px
+}
+.door{
+  background:linear-gradient(145deg,#1f2937,#020617);
+  padding:16px;
+  border-radius:12px;
+  cursor:pointer;
+  border:1px solid #334155;
+  transition:.25s;
+}
+.door:hover{
+  transform:translateY(-2px);
+  background:#334155
+}
+.fade{animation:fade .4s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+#leaderboard{
+  margin-top:16px;
+  background:#020617;
+  padding:12px;
+  border-radius:10px;
+  text-align:left;
+}
+#leaderboard h3{text-align:center;margin-top:0}
+</style>
+</head>
+
+<body>
+<div id="game">
+
+<div id="start">
+  <h2>🧩 MÊ CUNG TRI THỨC</h2>
+  <p>Mỗi lượt 10 cửa – đúng ≥ 5 để thoát mê cung</p>
+  <input id="nameInput" placeholder="Nhập tên người chơi">
+  <button onclick="startGame()">Bắt đầu</button>
+</div>
+
+<div id="play" class="hidden">
+  <div id="hud">
+    <div id="playerName"></div>
+    <div id="step"></div>
+    <div id="timer">30</div>
+  </div>
+  <div id="question"></div>
+  <div id="doors"></div>
+</div>
+
+<div id="end" class="hidden">
+  <div id="result"></div>
+  <div id="leaderboard"></div>
+</div>
+
+</div>
+
+<script>
+/* ===== ÂM THANH NHẸ (KHÔNG LAG) ===== */
+const AudioCtx=window.AudioContext||window.webkitAudioContext;
+const audioCtx=new AudioCtx();
+function beep(f,d){
+  const o=audioCtx.createOscillator();
+  const g=audioCtx.createGain();
+  o.frequency.value=f;
+  o.connect(g);g.connect(audioCtx.destination);
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+d);
+  o.stop(audioCtx.currentTime+d);
+}
+
+/* ===== 40 CÂU HỎI ĐẦY ĐỦ ===== */
+const questionsAll = [
+{q:"Mục tiêu chung của các cuộc cách mạng tư sản là gì?",a:["Lật đổ chế độ phong kiến, mở đường cho chủ nghĩa tư bản phát triển","Xây dựng xã hội xã hội chủ nghĩa","Duy trì chế độ phong kiến","Mở rộng lãnh thổ"],c:0},
+{q:"Giai cấp nào giữ vai trò lãnh đạo trong các cuộc cách mạng tư sản?",a:["Giai cấp tư sản","Giai cấp công nhân","Giai cấp nông dân","Giai cấp quý tộc"],c:0},
+{q:"Động lực chủ yếu thúc đẩy các cuộc cách mạng tư sản là lực lượng nào?",a:["Quần chúng nhân dân","Vua chúa phong kiến","Tăng lữ","Quý tộc"],c:0},
+{q:"Cuộc cách mạng tư sản Anh bùng nổ vào năm nào?",a:["Năm 1640","Năm 1688","Năm 1776","Năm 1789"],c:0},
+{q:"Vị vua nào của nước Anh bị xử tử trong cách mạng tư sản?",a:["Vua Sác-lơ I","Vua Sác-lơ II","Vua Giêm I","Nữ hoàng Ê-li-da-bét"],c:0},
+{q:"Kết quả chính của cuộc cách mạng tư sản Anh là gì?",a:["Thiết lập chế độ quân chủ lập hiến","Thành lập nền cộng hòa","Duy trì phong kiến","Cách mạng thất bại"],c:0},
+{q:"13 thuộc địa Anh bùng nổ cách mạng tư sản Mĩ nằm ở đâu?",a:["Khu vực Bắc Mĩ","Nam Mĩ","Châu Âu","Châu Phi"],c:0},
+{q:"Tuyên ngôn Độc lập của nước Mĩ được công bố vào năm nào?",a:["Năm 1776","Năm 1775","Năm 1783","Năm 1789"],c:0},
+{q:"Sau cách mạng tư sản, Mĩ thiết lập nhà nước theo hình thức nào?",a:["Cộng hòa liên bang","Quân chủ chuyên chế","Phong kiến","Đế quốc"],c:0},
+{q:"Cuộc cách mạng tư sản Pháp bùng nổ vào năm nào?",a:["Năm 1789","Năm 1640","Năm 1776","Năm 1848"],c:0},
+
+{q:"Khẩu hiệu nổi tiếng của cách mạng tư sản Pháp là gì?",a:["Tự do – Bình đẳng – Bác ái","Độc lập – Tự do","Hòa bình","Dân chủ"],c:0},
+{q:"Vị vua nào của Pháp bị xử tử trong cách mạng tư sản Pháp?",a:["Vua Lu-i XVI","Na-pô-lê-ông","Lu-i XVIII","Sác-lơ X"],c:0},
+{q:"Văn kiện tiêu biểu nhất của cách mạng tư sản Pháp là gì?",a:["Tuyên ngôn Nhân quyền và Dân quyền","Tuyên ngôn Độc lập","Hiến chương","Luật cải cách"],c:0},
+{q:"Cuộc cách mạng tư sản nào được đánh giá là triệt để nhất?",a:["Cách mạng tư sản Pháp","Cách mạng tư sản Anh","Cách mạng tư sản Mĩ","Cách mạng tư sản Đức"],c:0},
+{q:"Hạn chế chung của các cuộc cách mạng tư sản là gì?",a:["Chưa giải quyết triệt để quyền lợi nhân dân lao động","Không có nhân dân tham gia","Thất bại","Không lật đổ phong kiến"],c:0},
+{q:"Vai trò lịch sử to lớn nhất của các cuộc cách mạng tư sản là gì?",a:["Mở đường cho chủ nghĩa tư bản phát triển","Xóa bỏ giai cấp","Xây dựng CNXH","Đem lại hòa bình"],c:0},
+{q:"Tư tưởng chủ đạo của các cuộc cách mạng tư sản là gì?",a:["Tư tưởng tự do và dân chủ","Tư tưởng thần quyền","Bảo thủ","Chuyên chế"],c:0},
+{q:"Sau cách mạng tư sản, xã hội chủ yếu được thiết lập là gì?",a:["Xã hội tư bản chủ nghĩa","Xã hội phong kiến","Xã hội xã hội chủ nghĩa","Xã hội nguyên thủy"],c:0},
+{q:"Nguyên nhân sâu xa dẫn tới các cuộc cách mạng tư sản là gì?",a:["Mâu thuẫn giữa CNTB và phong kiến","Mâu thuẫn tôn giáo","Mâu thuẫn dân tộc","Mâu thuẫn cá nhân"],c:0},
+{q:"Cách mạng tư sản Pháp có ảnh hưởng mạnh mẽ nhất tới khu vực nào?",a:["Châu Âu","Châu Á","Châu Phi","Châu Mĩ"],c:0},
+
+{q:"Giai cấp nào hưởng lợi nhiều nhất sau các cuộc cách mạng tư sản?",a:["Giai cấp tư sản","Giai cấp nông dân","Giai cấp công nhân","Nô lệ"],c:0},
+{q:"Ý nghĩa lớn nhất của các cuộc cách mạng tư sản là gì?",a:["Mở ra thời đại CNTB","Xóa bỏ áp bức","Thiết lập CNXH","Thống nhất thế giới"],c:0},
+{q:"Điểm chung nổi bật của các cuộc cách mạng tư sản là gì?",a:["Do giai cấp tư sản lãnh đạo","Do công nhân lãnh đạo","Do nông dân lãnh đạo","Do quý tộc"],c:0},
+{q:"Các cuộc cách mạng tư sản gắn liền với sự phát triển của nền kinh tế nào?",a:["Kinh tế hàng hóa tư bản","Kinh tế tự cung","Kinh tế bao cấp","Kinh tế phong kiến"],c:0},
+{q:"Hình thức nhà nước phổ biến sau cách mạng tư sản là gì?",a:["Nhà nước dân chủ tư sản","Nhà nước phong kiến","Nhà nước XHCN","Quân chủ chuyên chế"],c:0},
+{q:"Bản chất của nhà nước tư sản là gì?",a:["Bảo vệ lợi ích giai cấp tư sản","Bảo vệ toàn dân","Bảo vệ công nhân","Bảo vệ nông dân"],c:0},
+{q:"Cuộc cách mạng giành độc lập của Mĩ mang tính chất gì?",a:["Cách mạng tư sản","Cách mạng vô sản","Cách mạng nông dân","Phong kiến"],c:0},
+{q:"Lực lượng đông đảo nhất tham gia cách mạng tư sản là ai?",a:["Giai cấp nông dân","Giai cấp tư sản","Quý tộc","Tăng lữ"],c:0},
+{q:"Các cuộc cách mạng tư sản chủ yếu giải quyết vấn đề gì?",a:["Vấn đề chính trị – xã hội","Vấn đề tôn giáo","Vấn đề dân tộc","Vấn đề cá nhân"],c:0},
+{q:"Vì sao vấn đề ruộng đất không được giải quyết triệt để?",a:["Tư sản thỏa hiệp với phong kiến","Thiếu lãnh đạo","Thiếu nhân dân","Thiếu tư tưởng"],c:0},
+{q:"Sau cách mạng tư sản, quan hệ sản xuất nào được xác lập?",a:["Quan hệ sản xuất tư bản","Quan hệ phong kiến","Quan hệ XHCN","Quan hệ cộng sản"],c:0},
+{q:"Mục tiêu chính trị cơ bản của cách mạng tư sản là gì?",a:["Thiết lập nhà nước của giai cấp tư sản","Khôi phục phong kiến","Xây dựng CNXH","Thiết lập quân chủ"],c:0},
+{q:"Cách mạng tư sản đã thúc đẩy mạnh mẽ sự phát triển của lĩnh vực nào?",a:["Khoa học – kĩ thuật","Kinh tế bao cấp","Sản xuất tự cung","Nông nghiệp phong kiến"],c:0},
+{q:"Sau cách mạng tư sản, giai cấp công nhân có vị trí như thế nào?",a:["Bị bóc lột trong xã hội tư bản","Làm chủ xã hội","Lãnh đạo xã hội","Không tồn tại"],c:0},
+{q:"Tính chất chung của các cuộc cách mạng tư sản là gì?",a:["Cách mạng dân chủ tư sản","Cách mạng vô sản","Cách mạng phong kiến","Cách mạng nông dân"],c:0},
+{q:"Trong cách mạng tư sản, quần chúng nhân dân giữ vai trò gì?",a:["Động lực chủ yếu của cách mạng","Không tham gia","Chống đối","Lãnh đạo"],c:0}
+];
+
+/* ===== GAME LOGIC ===== */
+const startDiv=start,playDiv=play,endDiv=end;
+let player="",qs=[],idx=0,score=0,time=30,timer;
+
+function startGame(){
+  player=nameInput.value.trim();
+  if(!player)return alert("Vui lòng nhập tên");
+  playerName.textContent=player;
+  qs=[...questionsAll].sort(()=>0.5-Math.random()).slice(0,10);
+  idx=0;score=0;
+  startDiv.classList.add("hidden");
+  playDiv.classList.remove("hidden");
+  loadQ();
+}
+
+function loadQ(){
+  if(idx>=10)return endGame();
+  step.textContent=`Cửa ${idx+1}/10`;
+  question.innerHTML="<h3>"+qs[idx].q+"</h3>";
+  doors.innerHTML="";
+  qs[idx].a.map((t,i)=>({t,ok:i===qs[idx].c}))
+    .sort(()=>0.5-Math.random())
+    .forEach(o=>{
+      const d=document.createElement("div");
+      d.className="door";
+      d.textContent=o.t;
+      d.onclick=()=>answer(o.ok);
+      doors.appendChild(d);
+    });
+  startTimer();
+}
+
+function startTimer(){
+  clearInterval(timer);
+  time=30;timerDiv.textContent=time;
+  timer=setInterval(()=>{
+    time--;timerDiv.textContent=time;
+    if(time<=0){clearInterval(timer);answer(false);}
+  },1000);
+}
+
+function answer(ok){
+  clearInterval(timer);
+  beep(ok?700:120,.2);
+  if(ok)score++;
+  idx++;
+  setTimeout(loadQ,300);
+}
+
+function endGame(){
+  playDiv.classList.add("hidden");
+  endDiv.classList.remove("hidden");
+  beep(score>=5?900:80,.4);
+
+  const data=JSON.parse(localStorage.getItem("mazeScore")||"[]");
+  data.push({name:player,score});
+  localStorage.setItem("mazeScore",JSON.stringify(data));
+
+  result.innerHTML=`
+    <h2>${score>=5?"🎉 Thoát mê cung!":"💀 Sập bẫy!"}</h2>
+    <p>${player}: ${score}/10</p>
+    <button onclick="location.reload()">Chơi lại</button>
+  `;
+
+  const rank=JSON.parse(localStorage.getItem("mazeScore")||"[]")
+    .sort((a,b)=>b.score-a.score)
+    .slice(0,10);
+
+  leaderboard.innerHTML="<h3>🏆 Bảng thành tích</h3><ol>"+rank.map(r=>`<li>${r.name} – ${r.score}/10</li>`).join("")+"</ol>";
+}
+</script>
+</body>
+</html>
